@@ -1,0 +1,204 @@
+#!/bin/bash
+
+clear
+
+echo "Enter the folder name: "
+read -e foldername
+echo "Enter the DB name: "
+read -e dbname
+echo "Enter the theme name: "
+read -e themename
+echo "Enter the site name: "
+read -e sitename
+echo "Enter the user name: "
+read -e wpuser
+echo "Enter the password: "
+read -e password # ou le generer aleatoirement
+echo "Enter the mail: "
+read -e adminemail
+
+echo ""
+echo "============================================"
+echo "          Create Database & user            "
+echo "============================================"
+echo ""
+
+# create DB
+echo "----- Create DB -----"
+/Applications/MAMP/Library/bin/mysql -uroot -proot -e "CREATE DATABASE $dbname;"
+# mysql -uroot -proot -e "CREATE DATABASE $dbname;"
+
+cd ~
+cd /Applications/MAMP/htdocs
+mkdir $foldername
+cd $foldername
+
+echo ""
+echo "============================================"
+echo "       Installing WordPress for you.        "
+echo "============================================"
+echo ""
+
+# download wordpress
+curl -O https://fr.wordpress.org/latest-fr_FR.tar.gz
+# unzip wordpress
+tar -zxvf latest-fr_FR.tar.gz
+# change dir to wordpressy
+
+cd wordpress
+# copy file to parent dir
+cp -rf . ..
+# move back to parent dir
+cd ..
+# remove files from wordpress folder
+rm -R wordpress latest-fr_FR.tar.gz
+
+
+echo ""
+echo "============================================"
+echo "      Wordpress downloaded successfully     "
+echo "============================================"
+echo ""
+
+# create wp-config.php
+cp wp-config-sample.php wp-config.php
+# set database details with perl find&replace
+perl -pi -e "s/database_name_here/$dbname/g" wp-config.php
+perl -pi -e "s/username_here/root/g" wp-config.php
+perl -pi -e "s/password_here/root/g" wp-config.php
+perl -pi -e "s/localhost/127.0.0.1/g" wp-config.php
+# set WP salts
+perl -i -pe'
+BEGIN {
+  @chars = ("a" .. "z", "A" .. "Z",0 .. 9);
+  push @chars, split //, "!@#$%^&*()-_ []{}<>~\`+=,.;:/?|";
+  sub salt {join"", map $chars[rand @chars], 1 .. 64 }
+}
+s/put your unique phrase here/salt()/ge
+' wp-config.php
+
+
+echo ""
+echo "============================================"
+echo "           Wordpress installation           "
+echo "============================================"
+echo ""
+
+# install Wordpress
+wp core install --url="http://localhost/$foldername" --title="$sitename" --admin_user="$wpuser" --admin_password="$password" --admin_email="$adminemail" --allow-root 
+# activate theme
+# wp theme activate hello-elementor
+# assign first menu
+echo "----- Create & assign menu -----"
+# wp menu create "Top Menu"
+# wp menu location assign top-menu primary  #! issue here. Add homepage to the menu
+# plugins and themes cleanup
+echo "----- delete plugins & other themes -----"
+# wp post delete 1 --force # Article exemple - no trash. Comments also deleted
+# wp post delete 2 --force # page exemple
+
+wp option update blogdescription 'An Elementor website'
+# create a homepage
+echo "----- Create homepage -----"
+wp post create --post_type=page --post_title='Accueil' --post_status=publish #! check & fine tuning here.
+# set homepage in front
+echo "----- Change homepage -----"
+wp option update show_on_front page
+wp option update page_on_front 5
+# set permalinks to %postname%
+echo "----- Set permalinks to postname -----"
+wp rewrite structure "/%postname%/" --hard
+wp rewrite flush --hard
+# ne pas indexer le site
+wp option set blog_public 0
+
+wp plugin delete hello
+wp plugin delete akismet
+
+wp theme delete twentytwentytwo
+wp theme delete twentytwentythree
+wp theme delete twentytwentyfour
+wp theme delete twentytwentyfive
+
+echo ""
+echo "============================================"
+echo "            Get Pro starter kit             "
+echo "============================================"
+echo ""
+
+# download Bedrock starter kit from github
+# git clone https://github.com/olivierraude/boilerplate_pro.git # # Change reference here!!!
+git clone git@github.com:olivierraude/boilerplate_pro.git # # Change reference here!!!
+# change dir to bedrock-starter-kit
+cd boilerplate_pro
+# rename child theme folder
+mv hello-child-theme $themename-child-theme
+# copy file to parent dir
+cp -rf . ..
+# move back to parent dir
+cd ..
+# cleanup .git & starter kit
+rm -rf .git boilerplate_pro
+# modify files #! check & fine tuning here.
+perl -pi -e "s/your_theme_name/$themename-child-theme/g" gulpfile.js
+perl -pi -e "s/your_file_name/$foldername/g" gulpfile.js
+perl -pi -e "s/your_theme_name/$foldername/g" package.json
+perl -pi -e "s/montheme/$themename-child-theme/g" .gitignore
+# moving theme file
+# mv theme hello-child-theme
+mv $themename-child-theme ./wp-content/themes
+tar -xf elementor-pro-3.19.3.zip
+mv elementor-pro ./wp-content/plugins
+rm -rf elementor-pro-3.19.3.zip
+# change dir to theme dir
+# cd wp-content/themes/hello-child-theme
+# set style.css
+# perl -pi -e "s/theme_name/$themename/g" style.css
+# change dir to root dir
+# cd ../
+# exit
+
+
+echo ""
+echo "============================================"
+echo "      Hello & Child theme installation      "
+echo "============================================"
+echo ""
+
+cd wp-content/themes
+# download Hello
+wp theme install hello-elementor #--activate #! check without activate here.
+wp theme activate $themename-child-theme
+
+
+echo ""
+echo "============================================"
+echo "     Installing JS & PHP dependencies.      "
+echo "============================================"
+echo ""
+
+cd ../..
+# install package.json dependencies
+npm install
+# install composer dependencies
+composer update
+composer install
+# activate all plugins
+wp plugin activate --all
+# wp plugin deactivate wordfence
+
+
+# cd $foldername
+cd ..
+open -a "Visual Studio Code" $foldername
+# 
+# open in browser
+# open http://localhost/$foldername
+cd $foldername
+gulp
+# open in visual code
+echo ""
+echo "============================================"
+echo "          Installation is complete          "
+echo "============================================"
+echo ""
